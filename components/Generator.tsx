@@ -252,10 +252,10 @@ export default function Generator() {
       {me && !me.user ? (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/25 bg-accent/[0.06] px-4 py-3">
           <p className="text-[12.5px] leading-relaxed text-chalk/90">
-            Sign in with Google to generate. Every account gets <strong className="font-semibold text-chalk">3 free plans</strong>.
+            Sign in to generate. Every account gets <strong className="font-semibold text-chalk">3 free plans</strong>.
           </p>
-          <Link href="/login?next=/" className="btn btn-primary text-xs">
-            Continue with Google
+          <Link href="/sign-in?redirect_url=/" className="btn btn-primary text-xs">
+            Sign in
           </Link>
         </div>
       ) : null}

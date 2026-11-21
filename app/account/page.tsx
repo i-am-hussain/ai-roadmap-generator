@@ -1,3 +1,4 @@
+import { SignOutButton } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 export default async function AccountPage() {
   const user = await getSessionUser();
-  if (!user) redirect("/login?next=/account");
+  if (!user) redirect("/sign-in?redirect_url=/account");
 
   let roadmapCount = 0;
   try {
@@ -78,14 +79,14 @@ export default async function AccountPage() {
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white/[0.02] px-5 py-4">
         <div>
-          <p className="text-[13px] font-semibold text-chalk">Signed in with Google</p>
+          <p className="text-[13px] font-semibold text-chalk">Signed in as {user.email}</p>
           <p className="mt-0.5 text-[11.5px] text-mist">Signing out only affects this browser.</p>
         </div>
-        <form action="/api/auth/logout" method="post">
-          <button type="submit" className="btn btn-ghost text-xs">
+        <SignOutButton redirectUrl="/">
+          <button type="button" className="btn btn-ghost text-xs">
             Sign out
           </button>
-        </form>
+        </SignOutButton>
       </div>
     </div>
   );

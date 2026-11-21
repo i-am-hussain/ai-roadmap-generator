@@ -26,7 +26,7 @@ export type PlanDoc = {
 
 export type UserDoc = {
   _id?: ObjectId;
-  googleId: string;
+  clerkId: string;
   email: string;
   name: string;
   picture: string;
@@ -79,15 +79,17 @@ async function indexes(): Promise<void> {
   if (!current.indexes) {
     current.indexes = (async () => {
       const db = await getDb();
+      const userCollection = db.collection<UserDoc>("users");
       await Promise.all([
-        db
-          .collection<UserDoc>("users")
-          .createIndex({ googleId: 1 }, { unique: true }),
-        db.collection<UserDoc>("users").createIndex({ email: 1 }),
+        // Sparse: accounts created before the Clerk migration have no clerkId yet.
+        userCollection.createIndex({ clerkId: 1 }, { unique: true, sparse: true }),
+        userCollection.createIndex({ email: 1 }),
         db
           .collection<PlanDoc>("plans")
           .createIndex({ userId: 1, createdAt: -1 }),
       ]);
+      // The Google OAuth index is obsolete; its unique constraint would reject Clerk users.
+      await userCollection.dropIndex("googleId_1").catch(() => undefined);
     })().catch((error) => {
       // Do not cache a failed index build; retry on the next request.
       current.indexes = undefined;

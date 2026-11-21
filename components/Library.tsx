@@ -64,8 +64,8 @@ export default function Library() {
             Plans are saved to your account, so they follow you between devices.
           </p>
         </div>
-        <Link href="/login?next=/library" className="btn btn-primary text-xs">
-          Continue with Google
+        <Link href="/sign-in?redirect_url=/library" className="btn btn-primary text-xs">
+          Sign in
           <ArrowIcon className="h-3.5 w-3.5" />
         </Link>
       </div>

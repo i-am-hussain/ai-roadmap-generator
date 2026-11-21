@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json(
-      { error: "Sign in with Google to run a transition analysis.", code: "UNAUTHORIZED" },
+      { error: "Sign in to run a transition analysis.", code: "UNAUTHORIZED" },
       { status: 401 },
     );
   }

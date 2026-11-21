@@ -6,8 +6,8 @@ of their existing skills carry into a new field, which gaps block them, and how 
 Runs on Z.ai's free GLM Flash models by default, or on Groq, Cerebras, Google Gemini, any OpenAI-compatible model
 endpoint, or a local Ollama server — with structured JSON output validated end-to-end with Zod.
 
-Accounts are Google-only (OAuth, no passwords), plans live in MongoDB, and every account gets three free
-generations before the (not yet connected) paid plan.
+Accounts are handled by Clerk, plans live in MongoDB, and every account gets three free generations before the (not
+yet connected) paid plan.
 
 ## What it does
 
@@ -46,17 +46,17 @@ npm run dev
 
 ### Accounts (required)
 
-The generator, library and free-try counter all need a signed-in user, so these four values are mandatory:
+The generator, library and free-try counter all need a signed-in user, so these values are mandatory:
 
 1. **MongoDB** — create a free M0 cluster at <https://www.mongodb.com/cloud/atlas/register>, then
    *Connect → Drivers* and copy the `mongodb+srv://…` string into `MONGODB_URI`. Add your current IP under
    *Network Access*.
-2. **Google OAuth** — in <https://console.cloud.google.com/apis/credentials> create an *OAuth client ID* of type
-   *Web application*. Add `http://localhost:3000/api/auth/google/callback` as an authorized redirect URI. Copy the
-   client ID and secret into `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
-3. **Session secret** — set `AUTH_SECRET` to the output of `openssl rand -hex 32`.
+2. **Clerk** — create an application at <https://dashboard.clerk.com>, then copy the publishable and secret keys
+   from *API keys* into `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY`.
 
-Restart the dev server after changing `.env.local`, then open <http://localhost:3000> and sign in.
+Restart the dev server after changing `.env.local`, then open <http://localhost:3000> and sign in. Sign-in and
+sign-up are mounted at `/sign-in` and `/sign-up`; choose the allowed sign-in methods (email, Google, GitHub, …) in
+the Clerk Dashboard.
 
 ### Providers
 
@@ -131,11 +131,11 @@ Open <http://localhost:3000>.
 app/
   page.tsx                 landing + generator
   library/                 saved plans (list + detail)
-  account/, login/         profile, roadmap count, trial status, sign-in
+  account/, login/         profile, roadmap count, trial status, legacy /login redirect
+  sign-in/, sign-up/       Clerk's prebuilt authentication pages
   api/roadmap/route.ts     POST → roadmap JSON (auth + quota gated, saved to Mongo)
   api/transition/route.ts  POST → transfer analysis + roadmap JSON
   api/plans/               per-user library CRUD + PDF download
-  api/auth/google/         OAuth start + callback, logout
   api/status/route.ts      whether a key is configured
 components/
   Generator.tsx            both forms, validation, loading state, trial meter
@@ -150,7 +150,7 @@ lib/
   llm.ts                   provider transport (Z.ai / Groq / Cerebras / OpenAI-compatible / Gemini)
   types.ts                 form types + server-side request validation
   db.ts                    MongoDB client + collections/indexes
-  auth.ts                  Google OAuth, signed session cookie
+  auth.ts                  Clerk session → MongoDB user record
   plans.ts                 plan documents ↔ API shapes
   quota.ts                 three free generations, reserved before a model call
   pdf.ts                   multi-page PDF renderer (pdf-lib, no headless browser)
@@ -168,15 +168,15 @@ rendering broken UI.
 **Budget integrity.** The learner's real weekly hours and total weeks are written back over the model's output on
 the server, so a plan can't quietly promise more time than the person has.
 
-**Data.** Plans are stored in MongoDB, scoped to the signed-in user. Sessions are a signed, httpOnly cookie; there
-is no password to store. Each generation reserves one of the three free slots *before* the model is called and
-releases it if generation fails, so failed attempts are not charged. API routes are also rate-limited per IP in
-memory.
+**Data.** Plans are stored in MongoDB, scoped to the signed-in user. Clerk owns the session and credentials; the app
+only stores a `clerkId` on the user record. Each generation reserves one of the three free slots *before* the model
+is called and releases it if generation fails, so failed attempts are not charged. API routes are also rate-limited
+per IP in memory.
 
 ## Deploying
 
-Set the provider variables from `.env.example` in your hosting provider's environment and build normally
-(`npm run build`). Route handlers run on the Node.js runtime. On serverless, the in-memory rate limiter is
+Set the provider variables plus `MONGODB_URI`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from
+`.env.example` in your hosting provider's environment and build normally (`npm run build`). Route handlers run on the Node.js runtime. On serverless, the in-memory rate limiter is
 per-instance, and a local Ollama endpoint is not reachable — use a hosted provider there.
 
 ## Notes & limitations
@@ -196,5 +196,5 @@ per-instance, and a local Ollama endpoint is not reachable — use a hosted prov
   no external quota at all, at the cost of quality and speed.
 - The free plan is three generations per account. Checkout is deliberately a placeholder: the upgrade button opens a
   "not connected yet" dialog and never charges anything.
-- Google sign-in and MongoDB must be configured before the generator works; without them the app explains what is
-  missing instead of failing silently.
+- Clerk and MongoDB must be configured before the generator works; without them the app explains what is missing
+  instead of failing silently.

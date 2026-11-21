@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json(
-      { error: "Sign in with Google to generate a roadmap.", code: "UNAUTHORIZED" },
+      { error: "Sign in to generate a roadmap.", code: "UNAUTHORIZED" },
       { status: 401 },
     );
   }

@@ -42,8 +42,8 @@ export default function SavedPlan({ id }: { id: string }) {
         <p className="max-w-md text-[12.5px] leading-relaxed text-mist">
           Plans are stored against your account so they follow you between devices.
         </p>
-        <Link href={`/login?next=/library/${id}`} className="btn btn-primary text-xs">
-          Continue with Google
+        <Link href={`/sign-in?redirect_url=/library/${id}`} className="btn btn-primary text-xs">
+          Sign in
           <ArrowIcon className="h-3.5 w-3.5" />
         </Link>
       </div>
