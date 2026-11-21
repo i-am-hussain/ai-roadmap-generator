@@ -1,0 +1,7 @@
+# Keep local secrets and test artifacts out of deployment uploads.
+.env
+.env.local
+.env*.local
+.vercel
+.tmp-e2e
+*.tsbuildinfo
