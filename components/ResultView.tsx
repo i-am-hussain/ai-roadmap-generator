@@ -87,10 +87,10 @@ export default function ResultView({ item, onDeleted, onClose }: Props) {
               <Pill tone="neutral">{item.roadmap.difficulty}</Pill>
             </div>
 
-            <h1 className="mt-4 max-w-3xl text-2xl font-semibold leading-tight tracking-tight text-chalk sm:text-[30px]">
+            <h1 className="mt-4 max-w-3xl break-words text-2xl font-semibold leading-tight tracking-tight text-chalk sm:text-[30px]">
               {title}
             </h1>
-            <p className="mt-2.5 max-w-3xl text-[13.5px] leading-relaxed text-mist">{subtitle}</p>
+            <p className="mt-2.5 max-w-3xl break-words text-[13.5px] leading-relaxed text-mist">{subtitle}</p>
 
             <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px] text-mist">
               <span>
@@ -133,9 +133,9 @@ export default function ResultView({ item, onDeleted, onClose }: Props) {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-4 rounded-xl border border-line bg-black/25 px-4 py-3 lg:flex-col lg:gap-2 lg:px-5 lg:py-4">
+          <div className="flex w-full shrink-0 items-center gap-4 rounded-xl border border-line bg-black/25 px-4 py-3 sm:w-auto lg:flex-col lg:gap-2 lg:px-5 lg:py-4">
             <ProgressRing value={percent} size={62} />
-            <div className="lg:text-center">
+            <div className="min-w-0 lg:text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-mist">Progress</p>
               <p className="mt-0.5 text-[11px] text-mist/80">{done}/{total} tasks · saved to your account</p>
             </div>

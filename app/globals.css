@@ -67,6 +67,8 @@
 
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
@@ -74,6 +76,7 @@
     color: var(--color-chalk);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    overflow-x: clip;
   }
 
   ::selection {
@@ -138,12 +141,19 @@
     border: 1px solid var(--color-line);
     background-color: rgba(6, 7, 10, 0.7);
     padding: 0.65rem 0.85rem;
-    font-size: 0.9rem;
+    /* 16px on small screens prevents iOS Safari from zooming in on focus. */
+    font-size: 1rem;
     color: var(--color-chalk);
     transition:
       border-color 150ms ease,
       box-shadow 150ms ease,
       background-color 150ms ease;
+  }
+
+  @media (min-width: 640px) {
+    .field {
+      font-size: 0.9rem;
+    }
   }
   .field::placeholder {
     color: #5f6879;

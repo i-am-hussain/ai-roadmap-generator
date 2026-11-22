@@ -633,7 +633,7 @@ export default function Generator() {
         </div>
       ) : null}
 
-      <div className="mt-8" ref={resultRef}>
+      <div className="mt-8 scroll-mt-24" ref={resultRef}>
         {loading ? (
           <GeneratingState
             mode={mode}

@@ -19,7 +19,7 @@ export default function UpgradePanel({
   return (
     <>
       <div className="mt-8 grid gap-3 sm:grid-cols-2">
-        <div className="panel flex flex-col justify-between p-6">
+        <div className="panel flex flex-col justify-between p-5 sm:p-6">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-mist">Free</p>
             <p className="mt-2 text-2xl font-semibold text-chalk">
@@ -36,7 +36,7 @@ export default function UpgradePanel({
           </p>
         </div>
 
-        <div className="panel relative flex flex-col justify-between overflow-hidden border-accent/30 p-6">
+        <div className="panel relative flex flex-col justify-between overflow-hidden border-accent/30 p-5 sm:p-6">
           <div className="pointer-events-none absolute -right-14 -top-16 h-40 w-40 rounded-full bg-accent/[0.09] blur-3xl" />
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">Pro</p>
@@ -62,7 +62,7 @@ export default function UpgradePanel({
 
       {open ? (
         <div
-          className="fixed inset-0 z-[60] grid place-items-center bg-black/70 px-5 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] grid place-items-center bg-black/70 px-4 backdrop-blur-sm sm:px-5"
           role="dialog"
           aria-modal="true"
           onClick={() => setOpen(false)}

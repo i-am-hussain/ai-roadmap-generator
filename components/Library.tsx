@@ -108,7 +108,7 @@ export default function Library() {
               <Link href={`/library/${item.id}`} className="absolute inset-0 z-0" aria-label={`Open ${item.title}`} />
 
               <div className="relative z-10 flex items-start justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
                       item.kind === "transition"
@@ -118,7 +118,7 @@ export default function Library() {
                   >
                     {item.kind === "transition" ? "Transition" : "Roadmap"}
                   </span>
-                  <span className="text-[10.5px] text-mist/70">
+                  <span className="break-words text-[10.5px] text-mist/70">
                     {item.targetRole} · {item.totalWeeks}w
                   </span>
                 </div>
@@ -132,7 +132,7 @@ export default function Library() {
               </h2>
               <p className="relative z-10 mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-mist">{item.subtitle}</p>
 
-              <div className="relative z-10 mt-4 flex items-center justify-between gap-3 border-t border-line/60 pt-3 text-[10.5px] text-mist/70">
+              <div className="relative z-10 mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-line/60 pt-3 text-[10.5px] text-mist/70">
                 <span className="flex items-center gap-1.5">
                   <ClockIcon className="h-3 w-3" />
                   {new Date(item.createdAt).toLocaleDateString(undefined, {

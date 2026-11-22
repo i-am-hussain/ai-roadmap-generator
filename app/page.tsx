@@ -20,14 +20,14 @@ export default function HomePage() {
     <>
       <section className="relative overflow-hidden border-b border-line/60">
         <div className="grid-bg pointer-events-none absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_top,black,transparent_72%)]" />
-        <div className="relative mx-auto max-w-6xl px-5 pb-10 pt-16 sm:pt-20">
+        <div className="relative mx-auto max-w-6xl px-4 pb-10 pt-12 sm:px-5 sm:pt-20">
           <div className="mx-auto max-w-3xl text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-line bg-white/[0.03] px-3 py-1 text-[11px] font-medium text-mist">
               <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_8px_2px_rgba(201,247,95,0.45)]" />
               Two modes · powered by Z.ai GLM
             </div>
 
-            <h1 className="mt-6 text-balance text-4xl font-semibold leading-[1.08] tracking-tight sm:text-6xl">
+            <h1 className="mt-6 text-balance text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
               Your next move,
               <span className="heading-serif text-accent"> mapped to the week.</span>
             </h1>
@@ -49,11 +49,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-10 sm:py-12">
+      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-5 sm:py-12">
         <Generator />
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 pb-6">
+      <section className="mx-auto max-w-6xl px-4 pb-6 sm:px-5">
         <div className="grid gap-3 sm:grid-cols-3">
           {CAPABILITIES.map((capability, index) => (
             <div key={capability.title} className="panel p-5">

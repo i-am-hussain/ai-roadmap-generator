@@ -10,7 +10,7 @@ export default async function SavedPlanPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-8">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-5">
       <Link
         href="/library"
         className="mb-6 inline-flex items-center gap-1.5 text-[12px] text-mist transition-colors hover:text-chalk"

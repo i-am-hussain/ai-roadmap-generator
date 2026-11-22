@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function LibraryPage() {
   return (
-    <div className="mx-auto max-w-6xl px-5 py-12">
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-5 sm:py-12">
       <div className="mb-8">
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">Your account</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Your library</h1>
