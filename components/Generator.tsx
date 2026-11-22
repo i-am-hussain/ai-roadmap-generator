@@ -230,16 +230,11 @@ export default function Generator() {
           <div className="text-[12.5px] leading-relaxed text-amber-100/90">
             <p className="font-semibold">No AI provider configured</p>
             <p className="mt-1 text-amber-100/70">
-              Add{" "}
-              <code className="rounded bg-black/30 px-1 py-0.5 font-mono text-[11px]">
-                ZAI_API_KEY=...
-              </code>{" "}
-              to{" "}
+              Add a provider API key to{" "}
               <code className="rounded bg-black/30 px-1 py-0.5 font-mono text-[11px]">
                 .env.local
-              </code>{" "}
-              (free GLM Flash key at z.ai/manage-apikey/apikey-list), or point
-              the app at a local model with{" "}
+              </code>
+              , or point the app at a local model with{" "}
               <code className="rounded bg-black/30 px-1 py-0.5 font-mono text-[11px]">
                 AI_PROVIDER=ollama
               </code>
@@ -634,12 +629,7 @@ export default function Generator() {
       ) : null}
 
       <div className="mt-8 scroll-mt-24" ref={resultRef}>
-        {loading ? (
-          <GeneratingState
-            mode={mode}
-            providerLabel={status?.label ?? "The model"}
-          />
-        ) : null}
+        {loading ? <GeneratingState mode={mode} /> : null}
         {!loading && result ? (
           <ResultView
             item={result}
@@ -689,13 +679,7 @@ function ModeTab({
   );
 }
 
-function GeneratingState({
-  mode,
-  providerLabel,
-}: {
-  mode: Mode;
-  providerLabel: string;
-}) {
+function GeneratingState({ mode }: { mode: Mode }) {
   const steps =
     mode === "roadmap"
       ? [
@@ -743,7 +727,8 @@ function GeneratingState({
                 ? "Designing your roadmap"
                 : "Analysing your transition"}
             </p>
-            <p className="text-[11px] text-mist">              {providerLabel} is thinking · {seconds}s{seconds > 60 ? " · complex plans can take a few minutes" : ""}
+            <p className="text-[11px] text-mist">
+              Building your plan · {seconds}s{seconds > 60 ? " · complex plans can take a few minutes" : ""}
             </p>
           </div>
         </div>

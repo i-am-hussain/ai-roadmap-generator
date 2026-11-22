@@ -21,7 +21,7 @@ const instrument = Instrument_Serif({
 export const metadata: Metadata = {
   title: "Pathforge — AI roadmaps & career transitions",
   description:
-    "Turn any goal into a week-by-week roadmap, or find out exactly how your existing skills transfer into a new field. Powered by Z.ai GLM.",
+    "Turn any goal into a week-by-week roadmap, or find out exactly how your existing skills transfer into a new field.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
