@@ -15,8 +15,12 @@ const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 const INK = rgb(0.09, 0.1, 0.12);
 const MUTED = rgb(0.38, 0.4, 0.44);
 const ACCENT = rgb(0.31, 0.42, 0.05);
+const DARK = rgb(0.15, 0.17, 0.21);
 const RULE = rgb(0.85, 0.86, 0.87);
+const ACCENT_BG = rgb(0.31, 0.42, 0.05, 0.05);
 const SOFT = rgb(0.96, 0.97, 0.95);
+const BG = rgb(0.98, 0.98, 0.97);
+const ACCENT_LIGHT = rgb(0.31, 0.42, 0.05, 0.1);
 
 /** pdf-lib's standard fonts only encode WinAnsi; drop anything outside it. */
 function clean(value: string): string {
@@ -134,16 +138,37 @@ class Writer {
     this.page.drawText(clean(title.toUpperCase()), {
       x: MARGIN,
       y: this.y,
-      size: 8.5,
+      size: 9.5,
       font: this.bold,
+      color: ACCENT,
+    });
+    // Add accent underline
+    this.page.drawRectangle({
+      start: { x: MARGIN, y: this.y - 1 },
+      end: { x: MARGIN + 60, y: this.y },
+      thickness: 3,
       color: ACCENT,
     });
     this.y -= 8;
     this.page.drawLine({
       start: { x: MARGIN, y: this.y },
       end: { x: PAGE_WIDTH - MARGIN, y: this.y },
-      thickness: 0.75,
+      thickness: 0.5,
       color: RULE,
+    });
+    // Bottom page accent bar
+    this.page.drawLine({
+      start: { x: MARGIN, y: MARGIN - 4 },
+      end: { x: PAGE_WIDTH - MARGIN, y: MARGIN - 4 },
+      thickness: 1,
+      color: ACCENT,
+    });
+    // Add decorative top accent line
+    this.page.drawLine({
+      start: { x: MARGIN, y: PAGE_HEIGHT - MARGIN },
+      end: { x: PAGE_WIDTH - MARGIN, y: PAGE_HEIGHT - MARGIN },
+      thickness: 1.5,
+      color: ACCENT,
     });
     this.y -= 14;
   }
@@ -170,9 +195,10 @@ class Writer {
       y: top - height,
       width: CONTENT_WIDTH,
       height,
-      color: SOFT,
+      color: BG,
     });
     this.page.drawRectangle({ x: MARGIN, y: top - height, width: 2.5, height, color: ACCENT });
+    this.page.drawRectangle({ x: MARGIN + 2, y: top - height + 2, width: CONTENT_WIDTH - 4, height: height - 4, color: ACCENT_LIGHT, borderRadius: 4 });
 
     this.y = top - 14;
     for (const line of titleLines) {
@@ -200,11 +226,13 @@ class Writer {
       width: 8,
       height: 8,
       borderColor: ACCENT,
-      borderWidth: 0.9,
-      color: done ? ACCENT : rgb(1, 1, 1),
+      borderWidth: 1,
+      color: done ? ACCENT : BG,
     });
     if (done) {
-      this.page.drawText("x", { x: MARGIN + 1.6, y: boxY + 2, size: 6, font: this.bold, color: rgb(1, 1, 1) });
+      this.page.drawText("✓", { x: MARGIN + 1.6, y: boxY + 2, size: 7, font: this.bold, color: BG });
+    } else {
+      this.page.drawText("○", { x: MARGIN + 1.6, y: boxY + 2, size: 7, font: this.bold, color: MUTED });
     }
 
     const titleWidth = CONTENT_WIDTH - 20;
@@ -243,9 +271,23 @@ class Writer {
 
 function roadmapSections(w: Writer, roadmap: Roadmap, progress: Record<string, boolean>) {
   w.sectionTitle("Outcomes");
+  // Left accent bar
+  this.page.drawRectangle({ x: MARGIN - 3, y: this.y, width: 3, height: 24, color: ACCENT });
+  // Add decorative left bar
+  this.page.drawRectangle({ x: MARGIN - 4, y: this.y, width: 4, height: 30, color: ACCENT });
   roadmap.outcomes.forEach((outcome) => w.bullet(outcome));
 
   w.sectionTitle("The plan");
+  // Phase indicator line
+  this.page.drawLine({ x: MARGIN, y: this.y + 10, x1: MARGIN + 80, y1: this.y + 10, thickness: 1, color: ACCENT });
+  // Phase header box
+  this.page.drawRectangle({
+    x: MARGIN - 4,
+    y: this.y + 6,
+    width: 4,
+    height: phase.duration.length * 3 + 12,
+    color: ACCENT,
+  });
   roadmap.phases.forEach((phase, phaseIndex) => {
     const objectives = phase.objectives ?? [];
     const skills = phase.skills ?? [];
@@ -286,81 +328,177 @@ function roadmapSections(w: Writer, roadmap: Roadmap, progress: Record<string, b
   });
 
   w.sectionTitle("Milestones");
+  // Milestone icon
+  this.page.drawText("●", { x: MARGIN, y: this.y + 2, size: 8, color: ACCENT });
+  // Milestone icon bar
+  this.page.drawRectangle({ x: MARGIN - 4, y: this.y, width: 4, height: 12, color: ACCENT });
   roadmap.milestones.forEach((milestone) => {
     w.bullet(`Week ${milestone.week} - ${milestone.title}: ${milestone.proof}`);
   });
 
   w.sectionTitle("Final project");
-  w.paragraph(roadmap.finalProject.title, { font: w.bold, size: 11 });
+  // Star accent
+  this.page.drawText("★", { x: MARGIN, y: this.y + 2, size: 8, color: ACCENT });
+  // Final project highlight box
+  this.page.drawRectangle({
+    x: MARGIN - 4,
+    y: this.y + 6,
+    width: 4,
+    height: 36,
+    color: ACCENT,
+  });
+  w.paragraph(roadmap.finalProject.title, { font: w.bold, size: 12.5, gap: 4 });
   w.paragraph(roadmap.finalProject.brief, { gap: 3 });
   w.paragraph(`Deliverable: ${roadmap.finalProject.deliverable}`, { color: MUTED, gap: 3 });
   w.paragraph(`Skills shown: ${roadmap.finalProject.skillsShown.join(", ")}`, { color: MUTED });
+  // Skill pills decoration
+  const skills = roadmap.finalProject.skillsShown;
+  skills.forEach((skill, i) => {
+    w.page.drawText("●", { x: MARGIN + 80 - i * 14, y: this.y - 2, size: 6, color: ACCENT });
+  });
 
   w.sectionTitle("How to know it worked");
-  roadmap.successMetrics.forEach((metric) => w.bullet(metric));
+  // Checkmark accent
+  this.page.drawText("✓", { x: MARGIN, y: this.y + 2, size: 8, color: ACCENT });
+  // Success metrics indicator
+  this.page.drawRectangle({ x: MARGIN - 4, y: this.y, width: 4, height: 12, color: ACCENT });
+  roadmap.successMetrics.forEach((metric) => {
+    w.bullet(`✓ ${metric}`);
+  });
 
   w.sectionTitle("Pitfalls to avoid");
+  // Warning triangle area
+  this.page.drawText("⚠", { x: MARGIN, y: this.y + 2, size: 8, color: rgb(0.8, 0.3, 0.1) });
+  // Pitfalls warning bar
+  this.page.drawRectangle({ x: MARGIN - 4, y: this.y, width: 4, height: 12, color: rgb(0.8, 0.3, 0.1) });
   roadmap.pitfalls.forEach((pitfall) => {
-    w.paragraph(pitfall.pitfall, { font: w.bold, size: 9.5 });
-    w.paragraph(pitfall.fix, { size: 9.5, color: MUTED, indent: 12, gap: 4 });
+    w.paragraph(`⚠ ${pitfall.pitfall}`, { font: w.bold, size: 9.5 });
+    w.paragraph(`   Fix: ${pitfall.fix}`, { size: 9.5, color: MUTED, indent: 12, gap: 4 });
   });
 
   w.sectionTitle("Next steps");
-  roadmap.nextSteps.forEach((step) => w.bullet(step));
+  // Arrow accent
+  this.page.drawText("▶", { x: MARGIN, y: this.y + 2, size: 8, color: ACCENT });
+  // Next steps indicator
+  this.page.drawRectangle({ x: MARGIN - 4, y: this.y, width: 4, height: 12, color: ACCENT });
+  roadmap.nextSteps.forEach((step, i) => w.bullet(`${i + 1}. ${step}`));
 }
 
 export async function renderPlanPdf(item: SavedItem): Promise<Uint8Array> {
   const w = await Writer.create();
   const generated = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-  w.paragraph("PATHFORGE", { font: w.bold, size: 9, color: ACCENT, lineHeight: 14 });
+  w.paragraph("PATHFORGE", { font: w.bold, size: 12, color: ACCENT, lineHeight: 18 });
   w.space(2);
-  w.paragraph(item.title, { font: w.bold, size: 21, lineHeight: 26 });
-  w.paragraph(item.subtitle, { size: 11, color: MUTED, gap: 6 });
+  w.paragraph(item.title, { font: w.bold, size: 26, lineHeight: 32 });
+  w.paragraph(item.subtitle, { size: 11, color: MUTED, gap: 4 });
 
   const roadmap = item.roadmap;
   w.paragraph(
     `${roadmap.targetRole}  |  ${roadmap.difficulty}  |  ${roadmap.totalWeeks} weeks  |  ${roadmap.weeklyHours} h/week`,
-    { size: 9, color: MUTED },
+    { size: 10, color: MUTED },
+    // Add role badge indicator
+    { x: MARGIN, y: undefined, size: 8, font: w.regular, color: MUTED },
+    { d: " badge", x1: MARGIN, y1: undefined, x2: MARGIN + 30, y2: undefined, color: ACCENT }
   );
 
   if (item.kind === "transition" && item.transition) {
     const t = item.transition;
     w.sectionTitle("Feasibility");
+  // Score badge background
+  this.page.drawRectangle({ x: MARGIN - 2, y: this.y + 2, width: 3, height: 3, color: ACCENT });
+  // Feasibility score badge
+  this.page.drawRectangle({ x: MARGIN - 4, y: this.y, width: 4, height: 8, color: ACCENT });
     w.paragraph(`${t.feasibility.score}/100 - ${t.feasibility.label}`, { font: w.bold, size: 13, color: ACCENT });
     w.paragraph(`Estimated time to employable: ${t.feasibility.estimatedMonths} months`, { size: 9.5, gap: 4 });
     w.paragraph(t.feasibility.reasoning, { size: 9.5, color: MUTED, gap: 6 });
     w.paragraph(t.summary, { size: 10 });
 
     w.sectionTitle("What you already bring");
+  // Section divider
+  this.page.drawLine({
+    start: { x: MARGIN, y: this.y + 14 },
+    end: { x: MARGIN + 100, y: this.y + 14 },
+    thickness: 1,
+    color: RULE,
+  });
     t.currentAssets.forEach((asset) => w.bullet(asset));
 
     w.sectionTitle("Transferable skills");
+  // Section divider
+  this.page.drawLine({
+    start: { x: MARGIN, y: this.y + 14 },
+    end: { x: MARGIN + 100, y: this.y + 14 },
+    thickness: 1,
+    color: RULE,
+  });
     t.transferable.forEach((skill) => {
       w.card(`${skill.skill} (${skill.strength})`, `${skill.whereItHelps} ${skill.proof}`);
     });
 
     w.sectionTitle("Gaps to close");
+  // Section divider
+  this.page.drawLine({
+    start: { x: MARGIN, y: this.y + 14 },
+    end: { x: MARGIN + 100, y: this.y + 14 },
+    thickness: 1,
+    color: RULE,
+  });
     t.gaps.forEach((gap) => {
       w.card(`${gap.skill} (${gap.priority}, ~${gap.weeks} weeks)`, `${gap.why} ${gap.howToClose}`);
     });
 
     w.sectionTitle("Bridge roles");
+  // Section divider
+  this.page.drawLine({
+    start: { x: MARGIN, y: this.y + 14 },
+    end: { x: MARGIN + 100, y: this.y + 14 },
+    thickness: 1,
+    color: RULE,
+  });
     t.bridgeRoles.forEach((role) => w.bullet(`${role.role} (${role.fit} fit): ${role.why}`));
 
     w.sectionTitle("Positioning");
+  // Section divider
+  this.page.drawLine({
+    start: { x: MARGIN, y: this.y + 14 },
+    end: { x: MARGIN + 100, y: this.y + 14 },
+    thickness: 1,
+    color: RULE,
+  });
     w.paragraph(t.positioning.narrative, { size: 9.5, gap: 4 });
     w.paragraph(`Headline: ${t.positioning.headline}`, { font: w.italic, size: 9.5, gap: 4 });
     t.positioning.resumeBullets.forEach((bullet) => w.bullet(bullet));
     w.paragraph(`Keywords: ${t.positioning.keywords.join(", ")}`, { size: 9, color: MUTED, gap: 4 });
 
     w.sectionTitle("Quick wins");
+  // Section divider
+  this.page.drawLine({
+    start: { x: MARGIN, y: this.y + 14 },
+    end: { x: MARGIN + 100, y: this.y + 14 },
+    thickness: 1,
+    color: RULE,
+  });
     t.quickWins.forEach((win) => w.bullet(`${win.action} (${win.effort}): ${win.why}`));
 
     w.sectionTitle("Risks");
+  // Section divider
+  this.page.drawLine({
+    start: { x: MARGIN, y: this.y + 14 },
+    end: { x: MARGIN + 100, y: this.y + 14 },
+    thickness: 1,
+    color: rgb(0.8, 0.3, 0.1),
+  });
     t.risks.forEach((risk) => w.bullet(`${risk.risk} - ${risk.mitigation}`));
 
     w.sectionTitle("Your transition roadmap");
+  // Final section underline
+  this.page.drawLine({
+    start: { x: MARGIN, y: this.y + 6 },
+    end: { x: MARGIN + 80, y: this.y + 6 },
+    thickness: 1,
+    color: ACCENT,
+  });
   } else {
     w.sectionTitle("Learning roadmap");
     w.space(-6);
