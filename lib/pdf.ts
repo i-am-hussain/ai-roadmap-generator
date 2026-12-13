@@ -396,11 +396,13 @@ export async function renderPlanPdf(item: SavedItem): Promise<Uint8Array> {
   const roadmap = item.roadmap;
   w.paragraph(
     `${roadmap.targetRole}  |  ${roadmap.difficulty}  |  ${roadmap.totalWeeks} weeks  |  ${roadmap.weeklyHours} h/week`,
-    { size: 10, color: MUTED },
-    // Add role badge indicator
-    { x: MARGIN, y: undefined, size: 8, font: w.regular, color: MUTED },
-    { d: " badge", x1: MARGIN, y1: undefined, x2: MARGIN + 30, y2: undefined, color: ACCENT }
+    { size: 10, color: MUTED }
   );
+  // Role badge: draw small accent rectangle
+  this.page.drawRectangle({
+    x: MARGIN + 120, y: this.y - 2, width: 6, height: 6, color: ACCENT
+  });
+  this.page.drawText("●", { x: MARGIN + 122, y: this.y - 1, size: 4, color: BG });
 
   if (item.kind === "transition" && item.transition) {
     const t = item.transition;
