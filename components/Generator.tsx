@@ -2,222 +2,50 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type {
-  Mode,
-  RoadmapInput,
-  SavedItem,
-  TransitionInput,
-} from "@/lib/types";
-
-type Me = {
-  user: { name: string; email: string; picture: string } | null;
-  quota: { used: number; limit: number; remaining: number; unlimited: boolean } | null;
-  roadmapCount: number;
-};
+import type { Mode } from "@/lib/types";
+import { PREFERENCES, useGenerator } from "./GeneratorProvider";
 import ResultView from "./ResultView";
 import { AlertIcon, ArrowIcon, SparkIcon, TargetIcon } from "./ui";
 
-const PREFERENCES = [
-  "Video courses",
-  "Books & long reads",
-  "Hands-on projects",
-  "Official docs",
-  "Community / cohort",
-  "A mentor's feedback",
-];
-
-const EXAMPLES = {
-  roadmap: {
-    goal: "Become a hireable data analyst using Python and SQL",
-    level: "some basics",
-    hoursPerWeek: 8,
-    durationWeeks: 12,
-    background:
-      "I work in retail operations and use spreadsheets daily. I did a little Python on Codecademy but never finished a project.",
-    preferences: ["Hands-on projects", "Video courses"],
-  } satisfies RoadmapInput,
-  transition: {
-    currentRole: "High-school maths teacher",
-    yearsExperience: 6,
-    currentSkills:
-      "Lesson planning, explaining complex ideas, Excel, basic Python, assessing student work, public speaking, curriculum design, leading a small department.",
-    targetRole: "Data analyst",
-    targetIndustry: "EdTech or public sector",
-    hoursPerWeek: 10,
-    timelineMonths: 9,
-    constraints:
-      "Still teaching full time. Need to keep an income, so evenings and school holidays only.",
-  } satisfies TransitionInput,
-};
-
-const initialRoadmap: RoadmapInput = {
-  goal: "",
-  level: "some basics",
-  hoursPerWeek: 8,
-  durationWeeks: 12,
-  background: "",
-  preferences: [],
-};
-
-const initialTransition: TransitionInput = {
-  currentRole: "",
-  yearsExperience: 2,
-  currentSkills: "",
-  targetRole: "",
-  targetIndustry: "",
-  hoursPerWeek: 10,
-  timelineMonths: 9,
-  constraints: "",
-};
-
 export default function Generator() {
-  const [mode, setMode] = useState<Mode>("roadmap");
-  const [roadmapForm, setRoadmapForm] = useState<RoadmapInput>(initialRoadmap);
-  const [transitionForm, setTransitionForm] =
-    useState<TransitionInput>(initialTransition);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<SavedItem | null>(null);
-  const [me, setMe] = useState<Me | null>(null);
-  const [paywalled, setPaywalled] = useState(false);
-  const [status, setStatus] = useState<{
-    configured: boolean;
-    model: string;
-    label?: string;
-  } | null>(null);
+  const {
+    mode,
+    setMode,
+    roadmapForm,
+    transitionForm,
+    updateRoadmap,
+    updateTransition,
+    togglePreference,
+    loading,
+    startedAt,
+    error,
+    setError,
+    result,
+    setResult,
+    me,
+    paywalled,
+    status,
+    submit,
+    loadExample,
+  } = useGenerator();
   const resultRef = useRef<HTMLDivElement>(null);
 
+  // Scroll to the result once it arrives, even if the user navigated away
+  // while it was generating and has just come back.
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/me")
-      .then((response) => response.json())
-      .then((data: Me) => {
-        if (!cancelled) setMe(data);
-      })
-      .catch(() => {
-        /* signed-out state simply stays unknown */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/status")
-      .then((response) => response.json())
-      .then((data) => {
-        if (!cancelled) setStatus(data);
-      })
-      .catch(() => {
-        if (!cancelled)
-          setStatus({ configured: true, model: "unknown", label: "The model" });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  function updateRoadmap(patch: Partial<RoadmapInput>) {
-    setRoadmapForm((current) => ({ ...current, ...patch }));
-  }
-
-  function updateTransition(patch: Partial<TransitionInput>) {
-    setTransitionForm((current) => ({ ...current, ...patch }));
-  }
-
-  function togglePreference(preference: string) {
-    setRoadmapForm((current) => ({
-      ...current,
-      preferences: current.preferences.includes(preference)
-        ? current.preferences.filter((item) => item !== preference)
-        : [...current.preferences, preference],
-    }));
-  }
-
-  async function onSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    if (loading) return;
-
-    if (mode === "roadmap" && roadmapForm.goal.trim().length < 3) {
-      setError("Tell us the goal you are working towards first.");
-      return;
-    }
-    if (mode === "transition") {
-      if (
-        transitionForm.currentRole.trim().length < 2 ||
-        transitionForm.targetRole.trim().length < 2
-      ) {
-        setError(
-          "Add both your current role and the role you want to move into.",
-        );
-        return;
-      }
-      if (transitionForm.currentSkills.trim().length < 3) {
-        setError(
-          "List at least a few of your current skills so we can map what carries over.",
-        );
-        return;
-      }
-    }
-
-    setError(null);
-    setPaywalled(false);
-    setLoading(true);
-    setResult(null);
-
-    try {
-      const endpoint = mode === "roadmap" ? "/api/roadmap" : "/api/transition";
-      const payload = mode === "roadmap" ? roadmapForm : transitionForm;
-
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (data?.code === "PAYMENT_REQUIRED") {
-          setPaywalled(true);
-          setLoading(false);
-          return;
-        }
-        if (data?.code === "UNAUTHORIZED") {
-          setMe((current) =>
-            current ? { ...current, user: null } : { user: null, quota: null, roadmapCount: 0 },
-          );
-        }
-        setError(data?.error ?? "Something went wrong. Please try again.");
-        setLoading(false);
-        return;
-      }
-
-      const item = data.item as SavedItem;
-      setResult(item);
-      if (data.quota) {
-        setMe((current) => (current ? { ...current, quota: data.quota } : current));
-      }
+    if (!loading && result) {
       requestAnimationFrame(() => {
         resultRef.current?.scrollIntoView({
           behavior: "smooth",
           block: "start",
         });
       });
-    } catch {
-      setError(
-        "Could not reach the server. Check your connection and try again.",
-      );
-    } finally {
-      setLoading(false);
     }
-  }
+  }, [loading, result]);
 
-  function loadExample() {
-    if (mode === "roadmap") setRoadmapForm(EXAMPLES.roadmap);
-    else setTransitionForm(EXAMPLES.transition);
-    setError(null);
+  function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    void submit();
   }
 
   const isConfigured = status?.configured ?? true;
@@ -320,7 +148,7 @@ export default function Generator() {
                     value={roadmapForm.level}
                     onChange={(event) =>
                       updateRoadmap({
-                        level: event.target.value as RoadmapInput["level"],
+                        level: event.target.value as typeof roadmapForm.level,
                       })
                     }
                   >
@@ -629,7 +457,7 @@ export default function Generator() {
       ) : null}
 
       <div className="mt-8 scroll-mt-24" ref={resultRef}>
-        {loading ? <GeneratingState mode={mode} /> : null}
+        {loading ? <GeneratingState mode={mode} startedAt={startedAt} /> : null}
         {!loading && result ? (
           <ResultView
             item={result}
@@ -679,7 +507,13 @@ function ModeTab({
   );
 }
 
-function GeneratingState({ mode }: { mode: Mode }) {
+function GeneratingState({
+  mode,
+  startedAt,
+}: {
+  mode: Mode;
+  startedAt: number | null;
+}) {
   const steps =
     mode === "roadmap"
       ? [
@@ -695,22 +529,22 @@ function GeneratingState({ mode }: { mode: Mode }) {
           "Building the plan around them",
         ];
 
-  const [step, setStep] = useState(0);
-  const [seconds, setSeconds] = useState(0);
+  const [seconds, setSeconds] = useState(() =>
+    startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0,
+  );
 
   useEffect(() => {
-    const stepTimer = window.setInterval(() => {
-      setStep((current) => Math.min(steps.length - 1, current + 1));
-    }, 4500);
-    const clock = window.setInterval(
-      () => setSeconds((current) => current + 1),
-      1000,
-    );
-    return () => {
-      window.clearInterval(stepTimer);
-      window.clearInterval(clock);
-    };
-  }, [steps.length]);
+    const clock = window.setInterval(() => {
+      setSeconds(
+        startedAt
+          ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
+          : (current) => current + 1,
+      );
+    }, 1000);
+    return () => window.clearInterval(clock);
+  }, [startedAt]);
+
+  const step = Math.min(steps.length - 1, Math.floor(seconds / 4.5));
 
   return (
     <div className="panel animate-fade-in relative overflow-hidden p-8 sm:p-10">

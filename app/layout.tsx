@@ -2,6 +2,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Inter, Instrument_Serif } from "next/font/google";
 import SiteHeader from "@/components/SiteHeader";
+import { GeneratorProvider } from "@/components/GeneratorProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -34,16 +35,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="absolute -bottom-52 right-0 h-[460px] w-[620px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(125,211,252,0.07),transparent_65%)] blur-2xl" />
           </div>
 
-          <SiteHeader />
+          <GeneratorProvider>
+            <SiteHeader />
 
-          <main>{children}</main>
+            <main>{children}</main>
 
-          <footer className="mt-24 border-t border-line/70 py-8">
-            <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs text-mist sm:flex-row sm:px-5 sm:text-left">
-              <p>Pathforge — structured plans, honest transitions.</p>
-              <p>Plans are AI-generated. Verify resources before you rely on them.</p>
-            </div>
-          </footer>
+            <footer className="mt-24 border-t border-line/70 py-8">
+              <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center text-xs text-mist sm:flex-row sm:px-5 sm:text-left">
+                <p>Pathforge — structured plans, honest transitions.</p>
+                <p>Plans are AI-generated. Verify resources before you rely on them.</p>
+              </div>
+            </footer>
+          </GeneratorProvider>
         </ClerkProvider>
       </body>
     </html>
