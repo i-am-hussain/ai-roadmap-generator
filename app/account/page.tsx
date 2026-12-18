@@ -31,8 +31,10 @@ export default async function AccountPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-5 sm:py-12">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">Your account</p>
-      <h1 className="mt-2 break-words text-3xl font-semibold tracking-tight">{user.name}</h1>
+      <p className="eyebrow">Your account</p>
+      <h1 className="mt-3 break-words text-3xl font-semibold tracking-tight sm:text-[34px]">
+        {user.name}
+      </h1>
       <p className="mt-1.5 break-words text-[13px] text-mist">
         {user.email} · joined {joined}
       </p>

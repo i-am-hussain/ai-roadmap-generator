@@ -7,7 +7,8 @@ import { checkRateLimit } from "@/lib/rateLimit";
 import { getSessionUser } from "@/lib/auth";
 import { mongoConfigured } from "@/lib/db";
 import { FREE_GENERATIONS, releaseGeneration, reserveGeneration } from "@/lib/quota";
-import { createPlan } from "@/lib/plans";
+import { createPlan, getPlan } from "@/lib/plans";
+import { getCachedPlanId, planCacheKey, rememberPlan } from "@/lib/cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -56,6 +57,30 @@ export async function POST(request: NextRequest) {
   }
 
   const input = parsed.data;
+  const cacheKey = planCacheKey("transition", input);
+  const cachedId = getCachedPlanId(user.id, cacheKey);
+  if (cachedId) {
+    try {
+      const existing = await getPlan(user.id, cachedId);
+      if (existing) {
+        const unlimited = user.plan === "pro";
+        return NextResponse.json({
+          item: existing,
+          model: "cache",
+          cached: true,
+          quota: {
+            used: user.usedGenerations,
+            limit: FREE_GENERATIONS,
+            remaining: unlimited ? 0 : Math.max(0, FREE_GENERATIONS - user.usedGenerations),
+            unlimited,
+          },
+        });
+      }
+    } catch {
+      /* cache lookup is best-effort; fall through to generation */
+    }
+  }
+
   const reservation = await reserveGeneration(user.id);
   if (!reservation.allowed) {
     return NextResponse.json(
@@ -85,6 +110,7 @@ export async function POST(request: NextRequest) {
       roadmap: data.roadmap,
       transition: data,
     });
+    rememberPlan(user.id, cacheKey, item.id);
 
     return NextResponse.json({
       item,

@@ -167,21 +167,11 @@ export function providerInfo(): {
   };
 }
 
-function resolveProvider(): ProviderConfig {
-  const provider = pickProvider();
-
+/** Build a config for a specific provider, or null when it has no usable credentials. */
+function configFor(provider: Provider): ProviderConfig | null {
   if (provider === "zai") {
     const apiKey = zaiApiKey();
-    if (!apiKey) {
-      throw new AIError({
-        status: 500,
-        code: "NO_API_KEY",
-        message:
-          "No AI provider is configured. Add ZAI_API_KEY to .env.local — the GLM Flash models are free, no card " +
-          "required (key: https://z.ai/manage-apikey/apikey-list) — or set AI_PROVIDER=ollama to run a local model.",
-      });
-    }
-
+    if (!apiKey) return null;
     return {
       provider,
       models: ZAI_MODELS,
@@ -194,14 +184,7 @@ function resolveProvider(): ProviderConfig {
   if (provider === "groq" || provider === "cerebras") {
     const groq = provider === "groq";
     const apiKey = groq ? process.env.GROQ_API_KEY : process.env.CEREBRAS_API_KEY;
-    if (!apiKey) {
-      throw new AIError({
-        status: 500,
-        code: "NO_API_KEY",
-        message: `AI_PROVIDER=${provider} needs ${groq ? "GROQ_API_KEY" : "CEREBRAS_API_KEY"} in .env.local (free tier, no card).`,
-      });
-    }
-
+    if (!apiKey) return null;
     return {
       provider,
       models: [process.env.AI_MODEL || (groq ? "openai/gpt-oss-120b" : "gpt-oss-120b")],
@@ -216,18 +199,7 @@ function resolveProvider(): ProviderConfig {
     const baseUrl =
       process.env.AI_BASE_URL || (isOllama ? OLLAMA_DEFAULT_BASE_URL : "");
     const model = process.env.AI_MODEL || "";
-
-    if (!baseUrl || !model) {
-      throw new AIError({
-        status: 500,
-        code: "NO_API_KEY",
-        message:
-          "AI_PROVIDER is set to an OpenAI-compatible endpoint, but AI_BASE_URL or AI_MODEL is missing. " +
-          "For a local model set AI_PROVIDER=ollama, AI_MODEL=<model from `ollama list`> (AI_BASE_URL defaults to " +
-          `${OLLAMA_DEFAULT_BASE_URL}). For a hosted service set AI_BASE_URL and AI_API_KEY too.`,
-      });
-    }
-
+    if (!baseUrl || !model) return null;
     return {
       provider,
       models: [model],
@@ -238,16 +210,7 @@ function resolveProvider(): ProviderConfig {
   }
 
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  if (!apiKey) {
-    throw new AIError({
-      status: 500,
-      code: "NO_API_KEY",
-      message:
-        "No AI provider is configured. Set ZAI_API_KEY in .env.local (free GLM Flash key: https://z.ai/manage-apikey/apikey-list), " +
-        "set GEMINI_API_KEY instead, or run a local model with Ollama and set AI_PROVIDER=ollama plus AI_MODEL.",
-    });
-  }
-
+  if (!apiKey) return null;
   return {
     provider,
     models: GEMINI_MODELS,
@@ -255,6 +218,63 @@ function resolveProvider(): ProviderConfig {
     apiKey,
     label: "Gemini",
   };
+}
+
+function resolveProvider(): ProviderConfig {
+  const provider = pickProvider();
+  const config = configFor(provider);
+  if (config) return config;
+
+  if (provider === "openai") {
+    throw new AIError({
+      status: 500,
+      code: "NO_API_KEY",
+      message:
+        "AI_PROVIDER is set to an OpenAI-compatible endpoint, but AI_BASE_URL or AI_MODEL is missing. " +
+        "For a local model set AI_PROVIDER=ollama, AI_MODEL=<model from `ollama list`> (AI_BASE_URL defaults to " +
+        `${OLLAMA_DEFAULT_BASE_URL}). For a hosted service set AI_BASE_URL and AI_API_KEY too.`,
+    });
+  }
+  if (provider === "groq" || provider === "cerebras") {
+    throw new AIError({
+      status: 500,
+      code: "NO_API_KEY",
+      message: `AI_PROVIDER=${provider} needs ${provider === "groq" ? "GROQ_API_KEY" : "CEREBRAS_API_KEY"} in .env.local (free tier, no card).`,
+    });
+  }
+  if (provider === "zai") {
+    throw new AIError({
+      status: 500,
+      code: "NO_API_KEY",
+      message:
+        "No AI provider is configured. Add ZAI_API_KEY to .env.local — the GLM Flash models are free, no card " +
+        "required (key: https://z.ai/manage-apikey/apikey-list) — or set AI_PROVIDER=ollama to run a local model.",
+    });
+  }
+  throw new AIError({
+    status: 500,
+    code: "NO_API_KEY",
+    message:
+      "No AI provider is configured. Set ZAI_API_KEY in .env.local (free GLM Flash key: https://z.ai/manage-apikey/apikey-list), " +
+      "set GEMINI_API_KEY instead, or run a local model with Ollama and set AI_PROVIDER=ollama plus AI_MODEL.",
+  });
+}
+
+/**
+ * Ordered list of configured providers: the primary first, then every other
+ * provider that has credentials. Used for automatic failover when the primary
+ * is busy, rate-limited, or out of quota, so one provider outage never blocks a plan.
+ */
+function resolveCandidates(): ProviderConfig[] {
+  const primary = resolveProvider();
+  const candidates: ProviderConfig[] = [primary];
+  const order: Provider[] = ["groq", "cerebras", "gemini", "zai", "openai"];
+  for (const provider of order) {
+    if (provider === primary.provider) continue;
+    const config = configFor(provider);
+    if (config) candidates.push(config);
+  }
+  return candidates;
 }
 
 const geminiClients = new Map<string, GoogleGenAI>();
@@ -654,111 +674,120 @@ async function runGeneration<T>({
   prompt,
   schema,
   jsonSchema,
-  temperature = 0.75,
+  temperature = 0.6,
 }: GenerateArgs<T>): Promise<{ data: T; model: string }> {
-  const config = resolveProvider();
+  const configs = resolveCandidates();
+  const primary = configs[0];
   const startedAt = Date.now();
   let lastError: unknown = null;
   let hardFailure: unknown = null;
+  let hardFailureLabel = primary.label;
+  let rateLimitFailure: AIError | null = null;
+  let authFailure: AIError | null = null;
   let anyTransient = false;
   let anyNotFound = false;
   let anyTimeout = false;
 
-  outer: for (const model of config.models) {
+  provider: for (const config of configs) {
     // Never stack long attempts: stop once the overall budget is spent.
     if (Date.now() - startedAt > GENERATION_BUDGET_MS) {
       anyTimeout = true;
       break;
     }
 
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const contents =
-        attempt === 0
-          ? prompt
-          : `${prompt}\n\nYour previous answer failed validation with: ${
-              lastError instanceof Error
-                ? lastError.message.slice(0, 900)
-                : "unknown error"
-            }\nReturn the corrected JSON object only.`;
+    for (const model of config.models) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const contents =
+          attempt === 0
+            ? prompt
+            : `${prompt}\n\nYour previous answer failed validation with: ${
+                lastError instanceof Error
+                  ? lastError.message.slice(0, 900)
+                  : "unknown error"
+              }\nReturn the corrected JSON object only.`;
 
-      try {
-        const text =
-          config.provider === "gemini"
-            ? await callGemini(config, model, {
-                system,
-                prompt: contents,
-                jsonSchema,
-                temperature,
-              })
-            : await callOpenAICompatible(config, model, {
-                system,
-                prompt: contents,
-                jsonSchema,
-                temperature,
-              });
+        try {
+          const text =
+            config.provider === "gemini"
+              ? await callGemini(config, model, {
+                  system,
+                  prompt: contents,
+                  jsonSchema,
+                  temperature,
+                })
+              : await callOpenAICompatible(config, model, {
+                  system,
+                  prompt: contents,
+                  jsonSchema,
+                  temperature,
+                });
 
-        const parsed = parseWithRepair(schema, extractJson(text));
-        if (!parsed.success) throw new Error(parsed.message);
-        if (parsed.trimmed.length > 0) {
-          console.warn(`[llm] ${model}: ${parsed.trimmed.join("; ")}`);
+          const parsed = parseWithRepair(schema, extractJson(text));
+          if (!parsed.success) throw new Error(parsed.message);
+          if (parsed.trimmed.length > 0) {
+            console.warn(`[llm] ${model}: ${parsed.trimmed.join("; ")}`);
+          }
+
+          return { data: parsed.data, model };
+        } catch (error) {
+          lastError = error;
+
+          if (isAuthError(error)) {
+            authFailure = new AIError({
+              status: 500,
+              code: "NO_API_KEY",
+              message: `${config.label} rejected the API key. Check the key in .env.local and restart the server.`,
+            });
+            continue provider;
+          }
+
+          if (isRateLimited(error)) {
+            rateLimitFailure = new AIError({
+              status: 429,
+              code: "RATE_LIMIT",
+              message:
+                `${config.label} is rate limiting this key right now. Wait a minute and try again` +
+                (config.provider === "gemini"
+                  ? ", or set GEMINI_MODEL to a model with available quota."
+                  : config.provider === "zai"
+                    ? ". The free GLM Flash tier handles roughly one request at a time, so retry once the current one finishes."
+                    : ", raise the provider's quota, or run a local model with Ollama (AI_PROVIDER=ollama) for no request limit."),
+            });
+            continue provider;
+          }
+
+          if (isModelUnavailable(error)) {
+            anyNotFound = true;
+            break;
+          }
+
+          // A busy model may recover on another model or provider; don't burn a repair attempt on it.
+          if (isTransient(error)) {
+            anyTransient = true;
+            break;
+          }
+
+          if (isTimeout(error)) {
+            anyTimeout = true;
+            break;
+          }
+
+          // Schema or parse failure: one self-repair pass, then move on.
+          hardFailure = error;
+          hardFailureLabel = config.label;
         }
-
-        return { data: parsed.data, model };
-      } catch (error) {
-        lastError = error;
-
-        if (isAuthError(error)) {
-          throw new AIError({
-            status: 500,
-            code: "NO_API_KEY",
-            message: `${config.label} rejected the API key. Check the key in .env.local and restart the server.`,
-          });
-        }
-
-        if (isRateLimited(error)) {
-          throw new AIError({
-            status: 429,
-            code: "RATE_LIMIT",
-            message:
-              `${config.label} is rate limiting this key right now. Wait a minute and try again` +
-              (config.provider === "gemini"
-                ? ", or set GEMINI_MODEL to a model with available quota."
-                : config.provider === "zai"
-                  ? ". The free GLM Flash tier handles roughly one request at a time, so retry once the current one finishes."
-                  : ", raise the provider's quota, or run a local model with Ollama (AI_PROVIDER=ollama) for no request limit."),
-          });
-        }
-
-        if (isModelUnavailable(error)) {
-          anyNotFound = true;
-          continue outer;
-        }
-
-        // A busy model may recover on another model; don't burn a repair attempt on it.
-        if (isTransient(error)) {
-          anyTransient = true;
-          continue outer;
-        }
-
-        if (isTimeout(error)) {
-          anyTimeout = true;
-          continue outer;
-        }
-
-        // Schema or parse failure: one self-repair pass, then stop.
-        hardFailure = error;
       }
     }
-
-    // The model exists but could not produce valid output — another model is unlikely to help.
-    break;
   }
+
+  if (rateLimitFailure) throw rateLimitFailure;
+  if (authFailure) throw authFailure;
 
   if (hardFailure) {
     throw new AIError({
       status: 502,
       code: "BAD_OUTPUT",
-      message: `${config.label} could not produce a valid response. ${
+      message: `${hardFailureLabel} could not produce a valid response. ${
         hardFailure instanceof Error
           ? hardFailure.message.slice(0, 400)
           : "Unknown error"
@@ -770,7 +799,7 @@ async function runGeneration<T>({
     throw new AIError({
       status: 504,
       code: "MODEL_UNAVAILABLE",
-      message: busyMessage(config.label),
+      message: busyMessage(primary.label),
     });
   }
 
@@ -779,16 +808,16 @@ async function runGeneration<T>({
       status: 502,
       code: "MODEL_UNAVAILABLE",
       message:
-        config.provider === "gemini"
-          ? `No configured Gemini model is available (tried ${config.models.join(", ")}). Set GEMINI_MODEL in .env.local to a model your key can access.`
-          : `${config.label} does not serve "${config.models[0]}". Set AI_MODEL to a model the endpoint has loaded.`,
+        primary.provider === "gemini"
+          ? `No configured Gemini model is available (tried ${primary.models.join(", ")}). Set GEMINI_MODEL in .env.local to a model your key can access.`
+          : `${primary.label} does not serve "${primary.models[0]}". Set AI_MODEL to a model the endpoint has loaded.`,
     });
   }
 
   throw new AIError({
     status: 502,
     code: "BAD_OUTPUT",
-    message: `${config.label} could not produce a valid response. ${
+    message: `${primary.label} could not produce a valid response. ${
       lastError instanceof Error
         ? lastError.message.slice(0, 400)
         : "Unknown error"
